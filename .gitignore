@@ -1,0 +1,17 @@
+# Built
+dist/
+firmware/sampler.bin
+firmware/sampler.elf
+app/screen_app.html
+app/view.wasm
+__pycache__/
+*.pyc
+# Copies of anyone's memory chip, and the sounds on them. Never commit these
+*.po33
+chip.bin
+chip/*.bin
+chip/out/
+*.wav
+*.zip
+.DS_Store
+.idea/
