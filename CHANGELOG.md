@@ -1,5 +1,14 @@
 # Changelog
 
+## po-33-extrafirmware-1.01
+
+Two fixes in the screen app. Nothing on the PO-33 itself has changed but the version number, so there's no need to install it over 1.00.
+
+- **Backups could have the wrong sounds in them.** If you connected another PO-33 in the same page, or the same one after it had been turned off and on, the app could
+  use sounds that it had read before. Putting a backup on another PO-33 could go wrong in the same way, and still say that it was done.
+  **If you made a backup like that with 1.00, make another**
+- **A backup that didn't fit deleted every sound before it said so.** Now nothing's deleted unless it fits, and one from a PO-33 that's recorded full can go back
+
 ## po-33-extrafirmware-1.00
 
 The first public version.
