@@ -1943,6 +1943,7 @@ static int edit(void)
     recorder_chop(x);
     return DESK_DONE;
   case EDIT_PLAY: /* x: the slot, and its key: to hear it. Not held, so it plays to its end */
+    tempo_stop(); /* it has the voices' memory while it's finding one, and starts again once they've finished */
     voice_play(a, b, sequencer.sounds[a], NOW);
     return DESK_DONE;
   }

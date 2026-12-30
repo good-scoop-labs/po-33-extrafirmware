@@ -112,4 +112,8 @@ for gap in range(400, 700, 12): # one change breaks off the saving of another
 check('when it says that it is saved, it is', all(early), early)
 print('7. changes while a pattern plays, and while it finds a tempo'); po = PO(make_chip()); po.run(1500); po.tap(PLAY); po.run(500); slot = look(po)['slot']; po.press(RECORD); po.press(SOUND); po.release(SOUND); po.release(RECORD); po.run(4000)
 check('a sound deleted by hand as it plays: saved, and it plays on', look(po)['playing'] == 1 and not look(po)['filled'] >> slot & 1 and cells(po).index.sounds[slot].first == 255); open_(po); d = one(po, F(6, 0), 131); po.run(40); check('   and it goes on taking changes', d == DONE and look(po)['tempo'] == 131, (d, look(po)['tempo'])); po.tap(PLAY); po.run(2500); check('   and is well', well(po), po.report()[:2])
+quiet = []
+for ms in (30, 150, 300, 450): # it takes half a second for one this short
+    po = PO(make_chip()); po.run(6000); open_(po); assert send(po, F(1, 0), 100, 19999, 0) == DONE; po.run(ms); finding = look(po)['sample_tempo'] == 0xffff; a = len(po.out); d = one(po, F(8, 4)); po.run(200); quiet.append((finding, d == DONE, loud(po, a) > 300))
+check('played from there just after it was trimmed, as its tempo is being found: it is heard', all(q == (True, True, True) for q in quiet), quiet); po.run(4000); check('   and the tempo is found after that', look(po)['sample_tempo'] != 0xffff, look(po)['sample_tempo']); check('   and it is well', well(po), po.report()[:2])
 print('\n%s' % ('ALL PASS' if all(ok) else 'SOMETHING FAILED')); sys.exit(not all(ok))
