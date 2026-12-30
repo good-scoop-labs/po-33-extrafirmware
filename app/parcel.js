@@ -46,12 +46,15 @@ function places(map) {
 }
 function nextRing(now, map) { for (let b = now.at, i = 0; i < 13; i++) { b = b === RING[1] ? RING[0] : b + 1; if (bitIn(map.free, b)) return b; } throw new Error("There's no room on the chip for its list of sounds."); }
 
+// How many blocks there'll be once these slots are empty, and that's been saved
+const roomWithout = (now, map, slots) => { const stays = new Set(now.slots.flatMap((_, s) => (slots.includes(s) ? [] : [...now.blocksOf(s)]))); return Math.max(0, places({ ...map, leave: 0 }).length - map.leave) + new Set(slots.flatMap((s) => [...now.blocksOf(s)]).filter((b) => !stays.has(b))).size; };
+
 // New recordings in slots: [{ slot, codes, grade }]. What's to be written, or which slots have to be emptied first to make room
 function planSounds(now, map, list) {
   const at = places(map), next = Uint8Array.from(now.next), sounds = now.sounds.map((s) => s && { ...s }), blocks = [], need = list.reduce((a, x) => a + Math.ceil(x.codes.length / BLOCK), 0), of = now.block(now.at).slice();
   if (need > at.length) {
-    const going = list.map((x) => x.slot).filter((s) => now.blocksOf(s).size), stays = new Set(now.slots.flatMap((_, s) => (going.includes(s) ? [] : [...now.blocksOf(s)]))), more = new Set(going.flatMap((s) => [...now.blocksOf(s)]).filter((b) => !stays.has(b))).size;
-    if (need > at.length + more) { const rate = rateOf(list[0]), left = (at.length + more) * BLOCK / rate, over = (need - at.length - more) * BLOCK / rate; throw new Error(`That's about ${long(over)} too much: there's room for ${long(left)} at ${QUALITY[list[0].grade][0]} quality. Delete a sound, use a lower quality, or send less.`); }
+    const going = list.map((x) => x.slot).filter((s) => now.blocksOf(s).size), room = roomWithout(now, map, going);
+    if (need > room) { const rate = rateOf(list[0]), left = room * BLOCK / rate, over = (need - room) * BLOCK / rate; throw new Error(`That's about ${long(over)} too much: there's room for ${long(left)} at ${QUALITY[list[0].grade][0]} quality. Delete a sound, use a lower quality, or send less.`); }
     return { empty: going };
   }
   for (const { slot, codes, grade } of list) {
@@ -66,16 +69,18 @@ function planSounds(now, map, list) {
   return { blocks, index: { to: ring, data: indexAfter(now, ring, of, sounds, next, now.patternBlocks) } };
 }
 
-// Everything from a backup. What's on the chip already, block for block, stays where it is. `now` has all of its blocks
+// Everything from a backup. What's on the chip already, block for block, stays where it is. `now` has all of its blocks. It may use those that are left for
+// saving patterns too: once it's there, what the patterns before it had is free again
 function planBackup(now, map, from) {
-  const words = (b) => crc32(b), same = new Map(), taken = new Set(), to = new Map(), blocks = [], at = places(map), wanted = new Set([...from.sounds.filter(Boolean).flatMap((s) => from.chain(s.first)), ...from.patternBlocks.filter((b) => b < 242)]);
+  const words = (b) => crc32(b), same = new Map(), taken = new Set(), to = new Map(), blocks = [], at = places({ ...map, leave: 0 }), wanted = new Set([...from.sounds.filter(Boolean).flatMap((s) => from.chain(s.first)), ...from.patternBlocks.filter((b) => b < 242)]);
   for (const b of now.used()) if (b < 242) same.set(words(now.block(b)), b);
   for (const b of wanted) { const here = same.get(words(from.block(b))); if (here !== undefined && !taken.has(here) && now.block(here).every((x, i) => x === from.block(b)[i])) { to.set(b, here); taken.add(here); } }
   const rest = [...wanted].filter((b) => !to.has(b));
-  if (rest.length > at.length) { // first the ones that have nothing that's wanted; and then all of them
-    const all = now.slots.map((_, s) => s).filter((s) => now.blocksOf(s).size), useless = all.filter((s) => ![...now.blocksOf(s)].some((b) => taken.has(b)));
-    if (!all.length) throw new Error("There isn't room for that backup, even with nothing else on the PO.");
-    return { empty: useless.length ? useless : all };
+  if (rest.length > at.length) { // without the ones that have nothing that's wanted, or if that's not enough, without any. But nothing goes unless it'll fit then
+    const all = now.slots.map((_, s) => s).filter((s) => now.blocksOf(s).size), useless = all.filter((s) => ![...now.blocksOf(s)].some((b) => taken.has(b))), room = (slots) => roomWithout(now, { ...map, leave: 0 }, slots) + 8 - map.leave; // once that's saved, those of the patterns before are free too
+    if (useless.length && rest.length <= room(useless)) return { empty: useless };
+    if (!all.length || wanted.size - now.patternBlocks.filter((b) => taken.has(b)).length > room(all)) throw new Error("There isn't room for that backup, even with nothing else on the PO.");
+    return { empty: all };
   }
   for (const b of rest) { const mine = at.shift(); to.set(b, mine); blocks.push({ to: mine, data: from.block(b).slice() }); }
   const next = new Uint8Array(256).fill(NOBODY); for (const s of from.sounds) if (s) for (const b of from.chain(s.first)) next[to.get(b)] = from.next[b] === NOBODY ? NOBODY : to.get(from.next[b]);

@@ -2,7 +2,7 @@
 """Sounds dropped on a slot, and whole backups, sent to an emulated PO that runs the real firmware, through a made-up Integrator that installs what it's given.
 pip install playwright unicorn numpy pyelftools. python3 test_send.py [folder for pictures]"""
 import base64, io, os, struct, sys, time, wave, zlib
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = sys.argv[1] if len(sys.argv) > 1 else None; PARTS = os.environ.get('PARTS', '12345')
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = sys.argv[1] if len(sys.argv) > 1 else None; PARTS = os.environ.get('PARTS', '123456')
 source = open(HERE + '/test_book.py').read(); arg = sys.argv; sys.argv = sys.argv[:1]; exec(source[:source.index('MOCK = ')]); OUT = arg[1] if len(arg) > 1 else None
 MOCK = """(() => { const port = { async open() { let to; this.readable = new ReadableStream({ start(c) { to = c; } }); this.writable = new WritableStream({ async write(b) { let s = ''; for (const x of b) s += String.fromCharCode(x); const r = await window.pi(btoa(s)); if (r.length) to.enqueue(new TextEncoder().encode(r.map((l) => l + '\\\\r\\\\n').join(''))); } }); }, async setSignals() {}, async close() {} };
   Object.defineProperty(navigator, 'serial', { value: { requestPort: async () => port }, configurable: true }); })();""".replace('\\\\', '\\')
@@ -90,5 +90,26 @@ with sync_playwright() as p:
             with pg.expect_download(timeout=200000) as dl: pg.click('text=Replace everything')
             settle(pg, 400000); saved = open(dl.value.path(), 'rb').read(); check('   what was there is saved first', dl.value.suggested_filename.startswith('PO-33 before backup') and sums(saved[:1 << 20]) == sums(on), dl.value.suggested_filename); d = now(); check('   done', 'Done' in seen(pg), (seen(pg), pi[0].flashed)); check('   every sound, pattern and setting', sums(d) == sums(backup) and all(Chip(d).pattern(p) == Chip(backup).pattern(p) for p in range(16)) and all(kept(d, a, n) == kept(backup, a, n) for a, n in ((0x539, 129), (0x5be, 129), (0x641, 16), (0x700, 2048), (0xf50 + 4, 1), (0xf50 + 32, 64)))); po = pi[0].po; po.run(3000); check('   the PO is well', well() and po.report()[0] == 'ALL WELL', po.report()[:4]); shot(pg, 'put-done')
             po.tap(3); po.run(200); n = Chip(now()).index.count; po.knobs[1] = 500 if po.knobs[1] > 2000 else 3500; po.run(4000); check('   and goes on saving', Chip(now()).index.count > n and sums(now()) == sums(backup)); pg.close()
+
+    if '6' in PARTS:
+        print('6. backups of a PO that is full, or nearly'); rng = np.random.default_rng(8)
+        def full(n, tempo): # eight sounds, of n blocks in all, and patterns of its own
+            d = bytearray(b'\xff' * (1 << 20)); like = make_chip(); x = bytearray(like[250 * 4096:251 * 4096]); used = [1 + i for i in range(n + 4)]; at = 0; x[8:0x108] = b'\xff' * 256; x[0x108:0x208] = b'\xff' * 256; x[0x208:0x538] = b'\xff' * 816; x[8 + 242:8 + 255] = b'\xfd' * 13; x[8 + 250] = 0xfc; x[0x539] = tempo
+            for i in range(8):
+                mine = used[at:at + n // 8 + (i < n % 8)]; at += len(mine); x[0x208 + 6 * i:0x20e + 6 * i] = ((len(mine) * 4096 - 1) << 20 | mine[0] << 40).to_bytes(6, 'little')
+                for a, b_ in zip(mine, mine[1:] + [255]): x[8 + a] = 0xfe; x[0x108 + a] = b_; d[4096 * a:4096 * a + 4096] = rng.integers(1, 255, 4096, np.uint8).tobytes()
+            for i, a in enumerate(used[n:]): x[8 + a] = 0xfe; x[0x5ba + i] = a; d[4096 * a:4096 * a + 4096] = like[4096 * (200 + i):4096 * (201 + i)]
+            d[4096 * used[n + 3] + 3] = 0x34; d[4096 * used[n] + 9:4096 * used[n] + 12] = bytes([13, 8, tempo]); d[4096 * used[n + 1] + 5] = d[4096 * used[n + 2] + 5] = 1; d[250 * 4096:251 * 4096] = x; return bytes(d)
+        def put(pg, d):
+            c, used = lay(d); body = b''.join(d[4096*k:4096*k+4096] if k in used else b'\xff' * 4096 for k in range(256)); t = b'{"crc":%d}' % zlib.crc32(body); pg.click('#tobackup'); pg.set_input_files('#put-file', dict(name='full.po33', mimeType='application/octet-stream', buffer=body + t + struct.pack('<I', len(t)) + b'PO33BKUP'))
+            with pg.expect_download(timeout=200000): pg.click('#put >> text=Replace everything')
+            settle(pg, 900000)
+        pg = page(make_chip()); was = sums(make_chip()); x = full(236, 90); put(pg, x); check('more than fits: it says so, and nothing is deleted', "isn't room" in seen(pg) and sums(now()) == was and not pi[0].flashed, (seen(pg), len(sums(now())))); check('   nor is anything else changed', all(Chip(now()).pattern(p) == Chip(make_chip()).pattern(p) for p in range(16)))
+        x = full(230, 91); put(pg, x); check('all that a PO lets you record: it goes back, onto another PO', 'Done' in seen(pg) and sums(now()) == sums(x) and all(Chip(now()).pattern(p) == Chip(x).pattern(p) for p in range(16)), (seen(pg), len(pi[0].flashed)))
+        y = full(229, 92); put(pg, y); check('and another, over that one', 'Done' in seen(pg) and sums(now()) == sums(y) and all(Chip(now()).pattern(p) == Chip(y).pattern(p) for p in range(16)), seen(pg)); check('well', well())
+        pg.click('#topatterns'); settle(pg)
+        for p in range(3): pg.evaluate('(p) => { for (let q = p; q < 16; q += 3) edit(change.cell(q, p, 3, { word: 0x7e080d, note: 0xf4, less: 0 })); }', p); settle(pg)
+        q = PO(now()); q.run(1500); check('patterns can still be saved on it, and the sounds are safe', all(Chip(now()).pattern(p)[p % 3][3][1] == 0xf4 for p in range(16)) and sums(now()) == sums(y) and q.report()[0] == 'ALL WELL' and well(), q.report()[:4]); pg.close()
+        pg = page(full(236, 93)); was = sums(now()); drop(pg, 2, [('same.wav', sound(4.6, 300))]); pg.wait_for_timeout(500); send(pg); check('a sound in the place of one as long, on a PO with nothing to spare', 'Done' in seen(pg) and {k: v for k, v in sums(now()).items() if k != 2} == {k: v for k, v in was.items() if k != 2} and played(now(), 2) is not None, (seen(pg), sorted(sums(now())))); check('well', well()); pg.close()
     check('no errors on the page', not errors, errors or ''); b.close()
 print('\n%s' % ('ALL PASS' if all(ok) else 'SOMETHING FAILED')); sys.exit(not all(ok))
