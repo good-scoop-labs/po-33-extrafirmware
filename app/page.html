@@ -400,6 +400,7 @@ $("connect").addEventListener("click", async () => {
 });
 async function watchFrom(port) {
   const button = $("connect"), mine = link = new Link(port);
+  if (live) chip = live = step = null; // it may be another PO that's there now, so nothing that was read before counts
   button.textContent = "Disconnect"; say("Looking for the PO…"); fresh();
   let trouble = null;
   try {

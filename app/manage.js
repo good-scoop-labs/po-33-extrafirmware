@@ -128,15 +128,16 @@ async function busyWith(what) {
   try { await what(); } catch (e) { notice(e.message || String(e), true); }
   loading = false; progress(null); fresh();
 }
-// The list of sounds, and the patterns. What's been fetched of the sounds stays, unless something's been recorded since
+// The list of sounds, and the patterns. What's been fetched of the sounds stays, unless something's been recorded since, or the PO's been started again:
+// it counts its recordings from then, so the same count could be of others. `born` is when that was, and a time that's later is another start
 async function readList(desk, h, tell) {
-  const old = chip && live && live.recordings === h.recordings && h.ms >= live.ms ? chip : null, now = new Chip();
+  const born = Date.now() - h.ms, old = chip && live && live.recordings === h.recordings && h.ms >= live.ms && born < live.born + 1000 ? chip : null, now = new Chip();
   await desk.blocks([h.index], now); now.read(h.index);
   await desk.blocks(now.patternBlocks.filter((b) => b < 242), now, tell);
   if (old) for (const s of now.sounds) if (s) for (const b of now.chain(s.first)) if (old.have.has(b) && !now.have.has(b)) now.put(b, old.block(b));
   if (!live) { pattern = now.chained[0]; step = null; }
   for (const c of todo) { chip = now; c.show(); } // made while it was being read, and still to be sent
-  chip = now; live = { recordings: h.recordings, ms: h.ms, written: h.written, hands: h.hands }; stale = false;
+  chip = now; live = { recordings: h.recordings, ms: h.ms, born, written: h.written, hands: h.hands }; stale = false;
 }
 const load = () => busyWith(async () => { notice("Reading the PO…"); await onDesk((desk, h) => readList(desk, h, (n, of) => progress(n / of))); changed = 0; recheck = false; notice(""); });
 const loadAudio = (which) => busyWith(async () => {

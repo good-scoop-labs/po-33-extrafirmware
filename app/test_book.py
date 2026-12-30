@@ -139,5 +139,23 @@ with sync_playwright() as p:
         late = time.time() - t1; saved(); done = time.time() - t1; check('a slider dragged, with ' + what, len(seen_) >= 6 and late < .8 and len(pg.evaluate('undos')) == 1, '%d values reached the PO in 2 s, the last %.2f s after letting go, saved %.1f s after' % (len(seen_), late, done))
     pg.evaluate('window.lag = window.each = 0'); check('asked how quick it is', pg.evaluate('link.trip > 0'))
     r = po.report(); check('the PO is well', not po.bad and not po.flash.bad and r[0] == 'ALL WELL', (po.bad, r[:9])); a = 0x20008000 - po.min_sp; check('   with room on its stack', a < 2300, a); pg.close()
+    print('6. another PO in the same page, or the same one started again')
+    def moved(d, by): # the same list, but every recording's something else: it starts `by` samples later, and what it began with is at its end
+        d = bytearray(d); c = lay(d)[0]
+        for f in {s.first for s in c.index.sounds if s.first != 255}: at = c.index.chain(f); x = c.pool(f); n = len(x.rstrip(b'\xff')); x = x[by:n] + x[:by] + x[n:]; [d.__setitem__(slice(4096 * a, 4096 * a + 4096), x[4096 * i:4096 * i + 4096]) for i, a in enumerate(at)]
+        return bytes(d)
+    def backed_up(pg):
+        pg.click('#tobackup')
+        with pg.expect_download(timeout=200000) as d: pg.click('#backup-go')
+        settle(pg); return open(d.value.path(), 'rb').read()
+    def right(file, po): used = lay(po.flash.d)[1]; return sum(file[4096*k:4096*k+4096] != bytes(po.flash.d[4096*k:4096*k+4096]) for k in used)
+    def running(d, ms=100000): po = PO(d); po.run(ms); return po
+    first = running(flash, 1500); second = running(moved(flash, 1000)); pg = page(first); connect(pg); pg.click('#tosounds'); settle(pg); check('a backup of the first', right(backed_up(pg), first) == 0); pg.click('#tosounds')
+    pg.click('#connect'); pg.wait_for_function("document.querySelector('#connect').textContent === 'Connect'"); check('disconnected: what was read is still here to look at', pg.evaluate('!!chip')); pi[0] = Integrator(second); connect(pg)
+    check('the second one: nothing of the first is shown as its own', pg.evaluate('chip === null && !canEdit()') and 'Nothing\'s been read' in pg.inner_text('#sounds'), pg.inner_text('#sounds')[:80]); n = right(backed_up(pg), second); check('   and its backup is all its own', n == 0, '%d blocks wrong' % n)
+    pg.evaluate('Date.now = ((now) => () => now() + 100000)(Date.now)'); pi[0].po.run(115000); pg.click('#tosounds'); pg.click('#sounds .again'); settle(pg); check('it has been on all along: what was fetched is kept', pg.evaluate('chip.hasAudio(0)'))
+    pg.evaluate('Date.now = ((now) => () => now() + 300000)(Date.now)'); third = PO(moved(second.flash.d, 2000)); third.knobs = second.knobs
+    for _ in range(10): third.run(29000); third.tap(4) # or it'd turn itself off
+    pi[0].po = third; n = right(backed_up(pg), third); check('started again, with other sounds in the same places: its backup is right', n == 0 and 'Done' in seen(pg), '%d blocks wrong' % n); check('they are well', not any(x.bad or x.flash.bad for x in (first, second, third))); pg.close()
     check('no errors on the page', not errors, errors or ''); b.close()
 print('\n%s' % ('ALL PASS' if all(ok) else 'SOMETHING FAILED')); sys.exit(not all(ok))
