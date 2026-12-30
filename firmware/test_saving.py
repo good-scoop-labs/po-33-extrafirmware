@@ -74,4 +74,8 @@ for i in range(k, len(log)):
         if now not in (old, new) or q.report()[0] not in ('ALL WELL',) and q.bad: fails.append((i, part, now))
     apply_write(d, *log[i])
 check('at any write, part of it done or not: all of the old or all of the new', not fails and len(seen) == 2, seen)
+
+if hasattr(PO(make_chip()), 'c'): # only the quick emulator's batteries run down
+    print('batteries that run down as it plays'); volts = lambda po, v: setattr(po.c, 'sees', int(v * 100 * 4095 / 375) + 1); po = PO(make_chip()); po.run(1500); start(po); po.run(1500); volts(po, 2.0); po.run(1500); check('it sees that they have', abs(look(po)['volts'] / 50 - 2.0) < .03, look(po)['volts'] / 50); open_(po); n = writes(po); one(po, F(6, 0), 133); po.run(6000); check('below 2.1 V nothing is written', writes(po) == n and unsaved(po) and look(po)['playing'] == 1, writes(po) - n); volts(po, 2.5); po.run(5000); check('   and once there is enough, it is saved, as it plays', not unsaved(po) and look(po)['playing'] == 1 and Chip(bytes(po.flash.d)).index.tempo == 133); start(po); po.run(3000); check('well', clean(po), po.report()[7:9])
+
 print('\n%s' % ('ALL PASS' if all(ok) else 'SOMETHING FAILED')); sys.exit(not all(ok))

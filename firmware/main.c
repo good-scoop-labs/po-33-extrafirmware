@@ -1995,7 +1995,7 @@ static void hear(const int16_t *frames, int n)
 int main(void)
 {
   static const char *const troubles[] = { 0, "NO SOUNDS ON THE CHIP", "NO AUDIO CHIP", "COULD NOT SAVE" };
-  uint32_t before = 0, held = 0, spent = 0, pulses = 0, then, reported, volts;
+  uint32_t before = 0, held = 0, spent = 0, pulses = 0, then, reported, measured, volts;
   int trouble = 0; /* as in troubles, and view.h */
   int draws = 0;   /* columns of the wave there's time for */
   int visiting = 0;
@@ -2041,7 +2041,7 @@ int main(void)
     knobs[k & 1].now = knobs[k & 1].rest = steady(k & 1);
   }
   publish(troubles[trouble], volts);
-  then = reported = hw_ms;
+  then = reported = measured = hw_ms;
   for (;;) {
     if (visiting) { /* a computer's reading the chip: nothing else goes on till it's done, or a key's pressed */
       if (hw_ms != then) {
@@ -2155,6 +2155,10 @@ int main(void)
       sync_check();
       if ((!trouble || trouble == 3) && recording < 0 && !storing) {
         trouble = autosave(keys, volts) ? 3 : 0;
+      }
+      if (then - measured > 1000 && recording < 0) { /* while it plays too, or it'd go on saving as the batteries run out */
+        measured = then;
+        volts = supply();
       }
       if (then - reported > 1000 && !sequencer.playing && !voices_slots() && recording < 0) {
         reported = then;
