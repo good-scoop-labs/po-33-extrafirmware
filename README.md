@@ -9,7 +9,7 @@ browser. You install it with a [Pocket Integrator](https://github.com/myklemykle
 > **Installing this erases the PO-33's original firmware for good.** Nobody can save it first or put it back. Only use a
 > PO-33 you're happy to convert.
 
-> **Current version: `po-33-extrafirmware-1.00`**, the first public one. It has only been run on one real PO-33 so far. See [Status](#status).
+> **Current version: `po-33-extrafirmware-1.01`**. It has only been run on one real PO-33 so far. See [Status](#status).
 
 ## What it does
 

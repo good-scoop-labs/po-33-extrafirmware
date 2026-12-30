@@ -1,5 +1,14 @@
 # Changelog
 
+## po-33-extrafirmware-1.01
+
+Four fixes. To update, install it from the app: sounds and patterns stay.
+
+- **Settings recorded in a pattern with no notes were lost** once it was turned off, or enough other patterns had been chosen. The app can clear a pattern like that now, too
+- **It could save with the batteries too low while a pattern played.** It only looked at them when it was stopped. Now it waits, as it says it does, till there's 2.1 V
+- **Deleting a sound on the PO-33 as a pattern played** stopped the app from changing anything until the pattern was stopped
+- **Play on the PO**, in the app, was silent for up to a few seconds after a sound was changed
+
 ## The screen app, 2026-12-30
 
 Two fixes. The firmware is still `po-33-extrafirmware-1.00`, so there's nothing to install: reload the page.
