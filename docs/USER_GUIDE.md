@@ -1,6 +1,6 @@
 # User guide
 
-For `po-33-extrafirmware-1.01`. Anything not here works as on a stock PO-33.
+For `po-33-extrafirmware-1.00`. Anything not here works as on a stock PO-33.
 
 ## Playing
 

@@ -19,7 +19,7 @@
 void *memset(void *to, int v, unsigned n);
 void *memcpy(void *to, const void *from, unsigned n);
 
-#define VERSION "po-33-extrafirmware-1.01" /* 39 letters at most: see info */
+#define VERSION "po-33-extrafirmware-1.00" /* 39 letters at most: see info */
 
 static int slot; /* the one the keys play */
 
