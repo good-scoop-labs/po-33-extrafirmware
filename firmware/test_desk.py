@@ -110,4 +110,6 @@ for gap in range(400, 700, 12): # one change breaks off the saving of another
     while desk(po)['crc0'] or t < 30: po.run(10); t += 10
     early.append(kept_at(po, 0xf50 + 32 + 4 * 5 + 1) == v)
 check('when it says that it is saved, it is', all(early), early)
+print('7. changes while a pattern plays, and while it finds a tempo'); po = PO(make_chip()); po.run(1500); po.tap(PLAY); po.run(500); slot = look(po)['slot']; po.press(RECORD); po.press(SOUND); po.release(SOUND); po.release(RECORD); po.run(4000)
+check('a sound deleted by hand as it plays: saved, and it plays on', look(po)['playing'] == 1 and not look(po)['filled'] >> slot & 1 and cells(po).index.sounds[slot].first == 255); open_(po); d = one(po, F(6, 0), 131); po.run(40); check('   and it goes on taking changes', d == DONE and look(po)['tempo'] == 131, (d, look(po)['tempo'])); po.tap(PLAY); po.run(2500); check('   and is well', well(po), po.report()[:2])
 print('\n%s' % ('ALL PASS' if all(ok) else 'SOMETHING FAILED')); sys.exit(not all(ok))

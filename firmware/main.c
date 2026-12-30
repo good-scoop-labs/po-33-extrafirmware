@@ -1612,6 +1612,7 @@ static int autosave(uint32_t keys, uint32_t volts)
   switch (r) {
   case SAVE_DONE:
     saving_now = broken_off = 0;
+    deleted = 0; /* that's been seen to, if one was deleted as a pattern played */
     if (!silent) {
       saved_shown = hw_ms + 150;
     }
