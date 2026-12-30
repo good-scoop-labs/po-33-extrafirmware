@@ -291,11 +291,17 @@ sound_t store_sound(int slot, int slice)
   return r;
 }
 
+/* With no notes, any settings it has could be what stock left behind, which it doesn't play. But if we've saved it, they were recorded
+ * for something: then `tenths` isn't all as stock leaves it. See sequencer.c's count_notes */
 void store_pattern(int p, pattern_t *to)
 {
-  if (store.used >> p & 1) {
-    store_pattern_as_is(p, to);
-  } else { /* it only has settings, if that */
+  uint8_t all = 0xff;
+
+  store_pattern_as_is(p, to);
+  for (unsigned i = 0; i < sizeof to->tenths; i++) {
+    all &= to->tenths[0][i];
+  }
+  if (!(store.used >> p & 1) && all == 0xff) {
     memset(to, 0, sizeof *to);
   }
 }

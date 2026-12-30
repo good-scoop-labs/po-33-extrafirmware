@@ -101,15 +101,19 @@ static pattern_t *to_change(int pattern)
   return &kept[i].p;
 }
 
+/* Call it once it's been changed. If there are none left, its settings are marked as ours: that takes nothing off a length, but it's not how
+ * stock leaves it, so store_pattern knows to keep them */
 static void count_notes(int pattern)
 {
-  const uint8_t *notes = look(pattern)->notes[0];
+  pattern_t *p = &kept[slot_of(pattern)].p;
+  const uint8_t *notes = p->notes[0];
   int any = 0;
 
   for (int i = 0; i < STEPS * SLOTS; i++) {
     any |= notes[i];
   }
   store.used = any ? store.used | 1UL << pattern : store.used & ~(1UL << pattern);
+  p->tenths[0][0] = any ? p->tenths[0][0] : 0;
 }
 
 /* Settings as three bytes. In a step, 0 leaves pitch, volume or filter as it was; for resonance it's a

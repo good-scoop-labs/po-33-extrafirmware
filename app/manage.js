@@ -356,7 +356,7 @@ function stepPanel() {
 }
 let clearing = -1, chainText = null;
 function patternBar() {
-  const used = chip.usesPattern(pattern) || chip.effects[pattern].some((e) => e !== 15), off = !canEdit(), to = keyed(el("select", { disabled: off }, el("option", { value: "", textContent: "Copy to…" }), ...chip.effects.map((_, p) => p).filter((p) => p !== pattern).map((p) => el("option", { value: p, textContent: `${p + 1}${chip.usesPattern(p) ? " (replaces it)" : ""}` }))), "copy");
+  const used = chip.pattern(pattern).some((r) => r.some(Boolean)) || chip.effects[pattern].some((e) => e !== 15), off = !canEdit(), to = keyed(el("select", { disabled: off }, el("option", { value: "", textContent: "Copy to…" }), ...chip.effects.map((_, p) => p).filter((p) => p !== pattern).map((p) => el("option", { value: p, textContent: `${p + 1}${chip.usesPattern(p) ? " (replaces it)" : ""}` }))), "copy");
   to.setAttribute("aria-label", "Copy this pattern to"); to.addEventListener("change", () => { if (to.value !== "") edit(change.copy(pattern, +to.value)); });
   const clear = clearing === pattern ? [button(`Yes, clear pattern ${pattern + 1}`, () => { clearing = -1; step = null; edit(change.clear(pattern)); }, off, "main", "clear"), button("Keep it", () => { clearing = -1; fresh(); })] : [button("Clear", () => { clearing = pattern; fresh(); }, off || !used, "", "clear")];
   const only = chip.chained.length === 1 && chip.chained[0] === pattern;
