@@ -115,8 +115,9 @@ with sync_playwright() as p:
     pg.evaluate('(p) => edit(change.cell(p, 3, 1, { word: 40 << 6, note: 0, less: 0 }))', p0); saved(); check('a setting with no note', chip().pattern(p0)[3][1] == (40 << 6, 0) and pg.is_enabled('[data-key=clear]')); pg.click('[data-key=clear]'); pg.click('[data-key=clear]'); saved(); check('   can be cleared too', chip().pattern(p0)[3][1] == (0, 0), chip().pattern(p0)[3][1])
     # Whatever's changed, in any order: what the page shows then is what's really on the chip
     LOOK = '({ slots: chip.slots.map(({ key, ...s }) => ({ ...s, chops: 0, follows: s.follows === null ? null : 0 })), sounds: chip.sounds, tempo: chip.tempo, swing: chip.swing, muting: chip.muting, volume: chip.volume, even: chip.even, change: chip.change, effects: chip.effects, chain: chip.chained, cells: Array.from({ length: 16 * 256 }, (_, i) => { const c = chip.cell(i >> 8, i >> 4 & 15, i & 15); return [c.word, c.note, c.less]; }) })'
-    for n in range(16): pg.evaluate('(n) => { if (chip.blocksOf(n).size && !chip.hasAudio(n)) loadAudio(n); }', n); settle(pg)
     for seed in range(4):
+        # All of it, each time: where a recording ends isn't known till then, and it's read again if the emulated PO has fallen behind the page's clock, as if it had been restarted
+        for n in range(16): pg.evaluate('(n) => { if (chip.blocksOf(n).size && !chip.hasAudio(n)) loadAudio(n); }', n); settle(pg)
         pg.evaluate('''(seed) => { let x = 12345 + seed; const r = (n) => (x = (x * 1103515245 + 12345) & 0x7fffffff, (x >> 8) % n), all = [], p = [r(16), r(16), r(16)];
           for (let n = 0; n < 60; n++) { const k = r(9), s = r(16), q = p[r(3)];
             if (k === 0) edit(change.sound(s, 'pitch', r(8) ? r(241) : 1000)); if (k === 1) edit(change.sound(s, ['volume', 'filter', 'resonance'][r(3)], 1 + r(63))); if (k === 2) edit(change.sound(s, ['gate', 'muted'][r(2)], r(2))); if (k === 3) edit(change.sound(s & 7, 'scale', r(5)));
@@ -154,7 +155,8 @@ with sync_playwright() as p:
     first = running(flash, 1500); second = running(moved(flash, 1000)); pg = page(first); connect(pg); pg.click('#tosounds'); settle(pg); check('a backup of the first', right(backed_up(pg), first) == 0); pg.click('#tosounds')
     pg.click('#connect'); pg.wait_for_function("document.querySelector('#connect').textContent === 'Connect'"); check('disconnected: what was read is still here to look at', pg.evaluate('!!chip')); pi[0] = Integrator(second); connect(pg)
     check('the second one: nothing of the first is shown as its own', pg.evaluate('chip === null && !canEdit()') and 'Nothing\'s been read' in pg.inner_text('#sounds'), pg.inner_text('#sounds')[:80]); n = right(backed_up(pg), second); check('   and its backup is all its own', n == 0, '%d blocks wrong' % n)
-    pg.evaluate('Date.now = ((now) => () => now() + 100000)(Date.now)'); pi[0].po.run(115000); pg.click('#tosounds'); pg.click('#sounds .again'); settle(pg); check('it has been on all along: what was fetched is kept', pg.evaluate('chip.hasAudio(0)'))
+    pi[0].po.run(115000); pg.evaluate('(ms) => { const by = live.born + ms - Date.now(), now = Date.now; Date.now = () => now() + by; }', pi[0].po.now / 48000) # as long for the page as for the PO, however long that took to emulate
+    pg.click('#tosounds'); pg.click('#sounds .again'); settle(pg); check('it has been on all along: what was fetched is kept', pg.evaluate('chip.hasAudio(0)'))
     pg.evaluate('Date.now = ((now) => () => now() + 300000)(Date.now)'); third = PO(moved(second.flash.d, 2000)); third.knobs = second.knobs
     for _ in range(10): third.run(29000); third.tap(4) # or it'd turn itself off
     pi[0].po = third; n = right(backed_up(pg), third); check('started again, with other sounds in the same places: its backup is right', n == 0 and 'Done' in seen(pg), '%d blocks wrong' % n); check('they are well', not any(x.bad or x.flash.bad for x in (first, second, third))); pg.close()
